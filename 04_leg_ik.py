@@ -13,10 +13,9 @@ os.makedirs("results", exist_ok=True)
 d = qp.DESIGNS["v2"]
 l1, l2 = d["l1"], d["l2"]
 
-# ---- all points of the required foot region (5 mm grid) and its corners ----
-# (the real foot path comes with the gait, in the next part of the project)
-X, Z = qp.region_grid(0.005)
-pts = np.c_[X.ravel(), Z.ravel()]
+# ---- the foot path of one cycle (all legs) and the corners of the required region ----
+g = qp.gait("v2")
+pts = np.vstack([np.c_[g[leg]["x"], g[leg]["z"]] for leg in qp.LEGS])
 corners = np.array([[x, z] for x in qp.REGION_X for z in qp.REGION_Z])
 worst, inside = 0.0, True
 for p in np.vstack([pts, corners]):
@@ -24,7 +23,7 @@ for p in np.vstack([pts, corners]):
     x, z = qp.foot_rel(q1, q2, l1, l2)
     worst = max(worst, np.hypot(x - p[0], z - p[1]))
     inside = inside and ok and bool(qp.joint_ok(q1, q2))
-print(f"{len(pts)} region points + 4 corners: worst |FK(IK(p)) - p| = {worst:.1e} m, "
+print(f"{len(pts)} path points + 4 region corners: worst |FK(IK(p)) - p| = {worst:.1e} m, "
       f"all inside joint limits with knee bend >= 20 deg: {inside}")
 
 print("\nexample poses (knee-back branch, q2 < 0) and the other branch:")
@@ -77,10 +76,7 @@ for br, col, lab in [(-1, "tab:blue", "knee back (q2 < 0, used)"), (+1, "0.6", "
     q1, q2, _ = qp.ik_leg(-d["S"] / 2, -qp.BODY_H, l1, l2, branch=br)
     kx, kz = qp.knee_rel(q1, l1)
     ax.plot([0, kx * 1000, -d["S"] / 2 * 1000], [0, kz * 1000, -qp.BODY_H * 1000], "-o", lw=3, color=col, label=lab)
-from matplotlib.patches import Rectangle
-ax.add_patch(Rectangle((qp.REGION_X[0] * 1000, qp.REGION_Z[0] * 1000), (qp.REGION_X[1] - qp.REGION_X[0]) * 1000,
-                       (qp.REGION_Z[1] - qp.REGION_Z[0]) * 1000, fc="none", ec="tab:orange", ls="--", lw=1.5,
-                       label="required foot region (R1)"))
+ax.plot(pts[:, 0] * 1000, pts[:, 1] * 1000, "--", color="tab:orange", lw=1.5, label="foot path of the cycle")
 ax.plot(0, 0, "ks", ms=8)
 ax.axhline(-qp.BODY_H * 1000, color="k", lw=0.8)
 ax.set_aspect("equal"); ax.grid(True, alpha=0.3)

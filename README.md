@@ -39,7 +39,7 @@ We follow the method of Lesson 10:
 ## Progress
 
 - [x] **Part 1:** robot model, frames and COM, DH table and forward kinematics, inverse kinematics
-- [ ] Part 2: Jacobian and forces, gait and static stability, foot trajectory
+- [x] **Part 2:** Jacobian and forces, gait and static stability, foot trajectory
 - [ ] Part 3: leg length design study, servo torque and speed check
 - [ ] Part 4: servo control, verification matrix, final design
 
@@ -67,10 +67,49 @@ random poses (error below 1e-16 m), and all rotation matrices have RᵀR = I and
 
 ### Inverse kinematics (`04_leg_ik.py`, Lesson 5)
 The leg IK has two branches (knee back / knee front). We always use **knee back** (q2 < 0); the other
-branch hits the knee limit. FK(IK(p)) gives back p for every point of the required foot region. A DLS solver
-also converges, but from a bad seed it goes to the other branch, so the robot will use the analytical IK.
+branch hits the knee limit. FK(IK(p)) gives back p for every point of the foot path of the walking cycle
+(6800 points, error 4e-17 m). A DLS solver also converges, but from a bad seed it goes to the other branch,
+so the robot uses the analytical IK.
 
 ![ik](figures/04_ik_branches_dls.png)
+
+## Part 2: Jacobian, gait and trajectory
+
+### Jacobian and forces (`05_jacobian_forces.py`, Lessons 6–7)
+det J = −l1 l2 sin q2 (in the GA view of Lesson 6 this is the area J(e1) ∧ J(e2)), so the leg is singular
+when it is straight. A straight leg needs less knee torque to hold the body (τ = Jᵀ F: 0.011 instead of
+0.040 N·m), but it almost cannot move the foot up and down (σ_min drops from 0.041 to 0.010). Force and
+velocity are dual. That is why we ask for |q2| ≥ 20° (R2).
+
+![jacobian](figures/05_jacobian_ellipses.png)
+
+### Gait and static stability (`06_gait_stability.py`, Lessons 7–8)
+With only 2 joints per leg, the feet can not move sideways, so the body can not sway left and right.
+When one foot is in the air, the COM must stay inside the triangle of the other three feet.
+
+- Our first gait (**v1**, continuous crawl: the body moves all the time) lets the COM leave the support
+  triangle: **margin −2.3 mm, the robot tips over.**
+- **v2** uses a **discontinuous crawl**: the body only moves when all 4 feet are on the ground
+  (shift → LH → LF → shift → RH → RF), and a wider stance (feet at ±90 mm instead of ±65 mm).
+- The foot forces come from Newton–Euler of the whole robot: Σf = m g, Σf·x = m g x_c − m a h_c,
+  Σf·y = m g y_c (3 feet: exact; 4 feet: minimum-norm solution).
+
+![stability](figures/06_gait_stability.png)
+
+The knee-back legs pull the COM backwards, so the hind-leg swings are the critical ones. Moving the COM
+forward helps the hind swings and hurts the front swings. The best point is +12.5 mm, so we mount the 50 g
+sensor **66 mm in front** of the body center. Result: minimum margin **11.4 mm** (R6 asks 5 mm),
+speed **4.1 cm/s** (cycle 1.7 s).
+
+![sensor](figures/06_sensor_position_forces.png)
+
+### Foot trajectory (`07_foot_trajectory.py`, Lesson 8)
+We plan the foot in **task space**: in stance the foot moves back on a straight line (no slipping), in swing
+it follows a quintic in x and a smooth lift 64 s³(1−s)³ in z (25 mm high). Then q(t) comes from the IK,
+q̇ = J⁻¹ṗ and q̈ = J⁻¹(p̈ − J̇q̇). The knee is the fastest joint (7.7 rad/s). With time scaling we found that
+the swing can not be shorter than 0.275 s with the MG90S servos, so we use 0.30 s.
+
+![trajectory](figures/07_foot_trajectory.png)
 
 ## How to run
 
@@ -79,6 +118,9 @@ pip install numpy matplotlib
 python 01_frames_and_com.py
 python 03_leg_dh_fk.py
 python 04_leg_ik.py
+python 05_jacobian_forces.py
+python 06_gait_stability.py
+python 07_foot_trajectory.py
 ```
 
 Figures are saved in `figures/`, numbers in `results/`. `quadruped.py` has the robot data and the models,

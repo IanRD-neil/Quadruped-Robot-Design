@@ -59,7 +59,7 @@ print(f"\nmass budget: core {qp.M_CORE*1000:.0f} g + payload {qp.M_PAYLOAD*1000:
       f" = {m*1000:.0f} g")
 x_sensor = d["x_body"] * qp.mass_body(d) / qp.M_PAYLOAD
 print(f"the {qp.M_PAYLOAD*1000:.0f} g sensor is mounted {x_sensor*1000:.0f} mm in front of the body center,")
-print(f"so the body parts have their COM at x = +{d['x_body']*1000:.1f} mm (this comes from the stability study)")
+print(f"so the body parts have their COM at x = +{d['x_body']*1000:.1f} mm (we explain why in script 06)")
 print(f"COM of the whole robot in {{B}}: {np.round(c*1000, 1)} mm  (knee-back legs pull it back and "
       f"{abs(c[2])*1000:.1f} mm down)")
 feet_xy = np.array([feet[leg][:2] for leg in qp.LEGS])
