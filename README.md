@@ -40,7 +40,7 @@ We follow the method of Lesson 10:
 
 - [x] **Part 1:** robot model, frames and COM, DH table and forward kinematics, inverse kinematics
 - [x] **Part 2:** Jacobian and forces, gait and static stability, foot trajectory
-- [ ] Part 3: leg length design study, servo torque and speed check
+- [x] **Part 3:** leg length design study, servo torque and speed check
 - [ ] Part 4: servo control, verification matrix, final design
 
 ## Part 1: model and kinematics
@@ -111,16 +111,56 @@ the swing can not be shorter than 0.275 s with the MG90S servos, so we use 0.30 
 
 ![trajectory](figures/07_foot_trajectory.png)
 
+## Part 3: leg design study and servo check
+
+### Leg length design study (`02_leg_length_study.py`, Lessons 1, 5, 6 and 10)
+Our first guess was l1 = l2 = 55 mm, but we did not want to choose the legs by feeling, so we did a design
+study over l1, l2 = 40 … 100 mm (links must be at least 40 mm so the servo and the horn fit).
+
+- **Step 1 (kinematics):** for each (l1, l2) we solve the IK over the required foot region and check the
+  joint limits and |q2| ≥ 20° (R1, R2). v1 (55, 55) only covers **84.7 %** of the region: the legs are too
+  short when the body is at its lowest height, and the leg is almost straight there (min |sin q2| = 0).
+- **Step 2 (whole robot):** for every leg that passes step 1 we simulate the **whole walking cycle** (gait,
+  statics and dynamics) and compute Φ = max(servo torque ratio, servo speed ratio). It must be ≤ 1 (R5)
+  and the stability margin must be ≥ 5 mm (R6).
+
+The best feasible design is **l1 = 85 mm, l2 = 50 mm** (Φ = 0.84, margin 11.4 mm). Longer shanks look good
+in step 1, but they need more torque and faster joints, so they fail in step 2. This is why we checked the
+whole cycle and not only the workspace.
+
+![design map](figures/02_leg_design_map.png)
+![workspace](figures/02_foot_workspace.png)
+
+### Servo torque and speed (`08_torque_check.py`, Lessons 7, 8 and 10)
+- Stance legs: τ = −Jᵀ F + g(q) (statics), with the foot forces F from Newton–Euler of the whole robot (script 06).
+- Swing leg: τ = M(q) q̈ + c(q, q̇) + g(q) (inverse dynamics), plus the rotor inertia of the servo.
+- Hobby servo rule: |τ| ≤ 50 % of stall torque and |q̇| ≤ 70 % of no-load speed.
+
+| | servo | torque ratio | speed ratio | R5 |
+|---|---|---|---|---|
+| v1 | SG90, 4.8 V | 0.71 | **2.26** | FAIL |
+| v2 | MG90S, 6 V | 0.81 | 0.84 | PASS |
+
+v1 fails because the swing is too fast for the SG90 (16.6 rad/s). With **75 g payload** (R3) v2 still has a
+torque ratio of 0.86. The worst joint is the hind knee in stance (0.087 N·m). Making the swing slower helps the
+swing leg (0.046 → 0.021 N·m from 0.20 to 0.30 s), but the torque to **hold the body** does not go away,
+like the gravity torque in Lessons 7–8. The rotor inertia is only an estimate, but ×0.5 or ×2 gives the
+same peak torque.
+
+![torque](figures/08_torque_check.png)
+
 ## How to run
 
 ```bash
 pip install numpy matplotlib
 python 01_frames_and_com.py
+python 02_leg_length_study.py
 python 03_leg_dh_fk.py
 python 04_leg_ik.py
 python 05_jacobian_forces.py
 python 06_gait_stability.py
 python 07_foot_trajectory.py
+python 08_torque_check.py
 ```
 
 Figures are saved in `figures/`, numbers in `results/`. `quadruped.py` has the robot data and the models,
@@ -130,3 +170,4 @@ so every script uses the same numbers.
 
 - J. J. Craig, *Introduction to Robotics: Mechanics and Control* (course textbook).
 - Introduction to Robotics course slides and Python scripts, Lessons 1–10.
+- TowerPro SG90 and MG90S servo datasheets.
