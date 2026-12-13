@@ -3,7 +3,8 @@
 **Course:** Introduction to Robotics, NTUST, Fall 2026 (final project)
 **Team:** Ian Ruiz Diaz, Gonzalo Silvano, Josias Mendez, Misael Cuevas
 
-> Work in progress. We add the project here step by step (see the progress list below).
+> All four parts are done: the final design (v2) passes the 8 requirements. See the
+> [verification matrix](#verification-matrix-10_verification_matrixpy-lesson-10) and the [final design](#final-design).
 
 ## Project intro
 
@@ -41,7 +42,7 @@ We follow the method of Lesson 10:
 - [x] **Part 1:** robot model, frames and COM, DH table and forward kinematics, inverse kinematics
 - [x] **Part 2:** Jacobian and forces, gait and static stability, foot trajectory
 - [x] **Part 3:** leg length design study, servo torque and speed check
-- [ ] Part 4: servo control, verification matrix, final design
+- [x] **Part 4:** servo control, verification matrix, final design
 
 ## Part 1: model and kinematics
 
@@ -149,25 +150,135 @@ same peak torque.
 
 ![torque](figures/08_torque_check.png)
 
+## Part 4: servo control, verification and final design
+
+### Servo control (`09_servo_control.py`, Lesson 9)
+A hobby servo is a position controller with a small DC motor inside. To make torque it needs a position
+error, so we model it like this: the servo gives full torque at 10° of error, e = e_band · τ / τ_stall.
+Under the weight of the robot the legs "give way":
+
+- Without compensation the body sags **5.2 mm** in stance (R7 asks ≤ 2 mm) and the swing foot lags
+  **6.1 mm** behind the planned path (R8 asks ≤ 5 mm).
+- We can not send a torque to a hobby servo, only an angle. So we compute the torque with our model
+  (Jᵀ F in stance, M q̈ + c + g in swing, like computed torque in Lesson 9) and we add it to the command
+  as an **angle offset**: q_cmd = q_des + e_band (τ_model + b q̇) / τ_stall.
+- With the compensation the sag is **0.34 mm** even with +50 % payload, and the swing error is **0.05 mm**.
+  v1 is much worse (20.3 mm), because the SG90 saturates in the swing.
+
+| | body sag in stance (R7) | swing tracking error (R8) |
+|---|---|---|
+| v1: plain servo | 3.04 mm, FAIL | 20.33 mm (servo saturates), FAIL |
+| v2 without compensation | 5.25 mm, FAIL | 6.11 mm, FAIL |
+| v2 with compensation | 0.00 mm, PASS | 0.05 mm, PASS |
+| v2 with compensation, payload +50 % | 0.34 mm, PASS | |
+
+![control](figures/09_servo_control.png)
+
+### Verification matrix (`10_verification_matrix.py`, Lesson 10)
+Every requirement closes with evidence: requirement → method → metric → result → decision. The script
+reads the results of scripts 02, 06, 08 and 09 and also writes the table to `results/verification_matrix.md`.
+
+![verification](figures/10_verification_matrix.png)
+
+| Req. | v1 result | v1 | v2 result | v2 | Fix type | Redesign action (v1 → v2) |
+|---|---|---|---|---|---|---|
+| R1 | 84.7 % | REVISE | 100 % | PASS | geometry | longer legs from the design study (85 / 50 mm) |
+| R2 | 0.000 | REVISE | 0.762 | PASS | geometry | same new legs, the knee stays bent |
+| R3 | 0.71 | PASS | 0.86 | PASS | – | – |
+| R4 | 7.5 cm/s | PASS | 4.1 cm/s | PASS | – | – |
+| R5 | 2.26 | REVISE | 0.84 | PASS | timing + actuation | swing 0.20 → 0.30 s, SG90 → MG90S at 6 V |
+| R6 | −2.3 mm | REVISE | 11.4 mm | PASS | timing + geometry | discontinuous crawl, wider stance, sensor at the front |
+| R7 | 3.0 mm | REVISE | 0.34 mm | PASS | control | load torque added to the servo command |
+| R8 | 20.3 mm | REVISE | 0.05 mm | PASS | control | feedforward of the leg dynamics |
+
+**v1 passes 2/8 requirements, v2 passes 8/8.** v2 walks slower than v1 (4.1 vs 7.5 cm/s), but it does not fall.
+
+### What we changed from v1 to v2 (design variables)
+
+| Design variable | v1 (first guess) | v2 (final) | Models it changes |
+|---|---|---|---|
+| Thigh / shank length l1, l2 | 55 / 55 mm | **85 / 50 mm** | kinematics, workspace, Jacobian, torques |
+| Servo model and voltage | SG90, 4.8 V | **MG90S, 6 V** | torque and speed limits, mass |
+| Stance width (foot y position) | ±65 mm | **±90 mm** | support polygon, stability |
+| Stride S | 60 mm | **70 mm** | foot region, speed, stability |
+| Gait | continuous crawl, T = 0.8 s | **discontinuous crawl, T = 1.7 s** | stability, speeds, torques |
+| Swing time | 0.20 s | **0.30 s** | joint speeds, swing torque |
+| Sensor position (body COM) | center (0 mm) | **66 mm in front (+12.5 mm)** | COM, stability |
+| Servo command | plain angle | **angle + load compensation** | control, body sag, tracking |
+
+### Final design
+
+| Item | Value |
+|---|---|
+| Legs | 4 legs × 2 DOF (hip pitch, knee pitch), knee points back |
+| Thigh / shank | 85 mm / 50 mm |
+| Leg spacing | 160 mm (front-back) × 180 mm (left-right) |
+| Body height | 100 mm (hip above the floor) |
+| Servos | 8 × MG90S at 6 V (stall 2.2 kgf·cm) |
+| Mass | 386 g with a 50 g sensor |
+| Gait | discontinuous crawl, stride 70 mm, cycle 1.7 s |
+| Speed | 4.1 cm/s |
+| Stability margin | ≥ 11.4 mm |
+
+**If we build it:** 8 × MG90S, ESP32 dev board, PCA9685 16-channel servo driver, 2S LiPo (7.4 V, 500 mAh),
+6 V regulator for the servos (at least 5 A, several servos can pull current at the same time), PLA parts from
+the lab 3D printer, rubber feet.
+
+### How we used each lesson
+
+| Lesson | Topic | Script | What we did |
+|---|---|---|---|
+| 1 | Q, X, W = f(Q) | `02` | foot workspace of v1 and v2, configuration vs task space |
+| 2–3 | rotations, homogeneous transforms | `01` | frames {W}, {B}, {0} of each leg, body pitched 5° |
+| 4 | DH, forward kinematics | `03` | modified DH table of the leg, chain vs direct check |
+| 5 | inverse kinematics, workspace | `04`, `02` | analytical IK (2 branches), reachability, DLS check |
+| 6 | Jacobian, singularity, manipulability | `05` | det J = −l1 l2 sin q2, velocity and force ellipses |
+| 7 | statics, COM, dynamics | `01`, `06`, `08` | τ = Jᵀ F, COM as weighted average, leg dynamics |
+| 8 | trajectories, time scaling | `07` | foot path in task space, quintic + lift profile |
+| 9 | control, saturation, computed torque | `09` | servo model, load compensation as angle offset |
+| 10 | integrated design, verification | `02`, `10` | design study, verification matrix v1 vs v2 |
+
 ## How to run
 
 ```bash
 pip install numpy matplotlib
-python 01_frames_and_com.py
-python 02_leg_length_study.py
-python 03_leg_dh_fk.py
-python 04_leg_ik.py
-python 05_jacobian_forces.py
-python 06_gait_stability.py
-python 07_foot_trajectory.py
-python 08_torque_check.py
+python 00_run_all.py        # runs scripts 01 to 10, about 40 s
 ```
 
-Figures are saved in `figures/`, numbers in `results/`. `quadruped.py` has the robot data and the models,
-so every script uses the same numbers.
+Each script can also be run alone (for example in Spyder). Figures are saved in `figures/`, numbers in `results/`.
+`quadruped.py` has all the robot data and models, so every script uses the same numbers.
+
+| File | Content |
+|---|---|
+| `quadruped.py` | robot data, design versions v1/v2, kinematics, statics, dynamics, gait |
+| `00_run_all.py` | runs all the scripts in order |
+| `01_frames_and_com.py` | frames, body pitch, COM, support polygon |
+| `02_leg_length_study.py` | design study for l1, l2 |
+| `03_leg_dh_fk.py` | DH table, forward kinematics checks |
+| `04_leg_ik.py` | IK branches, reachability, DLS |
+| `05_jacobian_forces.py` | Jacobian, singularity, velocity/force ellipses |
+| `06_gait_stability.py` | crawl gait, stability margin, foot forces |
+| `07_foot_trajectory.py` | foot path, joint trajectories, time scaling |
+| `08_torque_check.py` | servo torque and speed check |
+| `09_servo_control.py` | servo model, load compensation |
+| `10_verification_matrix.py` | verification matrix v1 vs v2 |
+
+## Assumptions and limits
+
+- Servo data are typical datasheet values (SG90: 1.8 kgf·cm, 0.10 s/60° at 4.8 V; MG90S: 2.2 kgf·cm, 0.08 s/60° at 6 V).
+  Real servos can be weaker, so we only use 50 % of the torque and 70 % of the speed.
+- Two servo numbers are **estimated** and should be measured in the lab: the proportional band
+  (full torque at 10° error) and the rotor inertia seen at the output (1e-4 kg·m²).
+  The torque check does not depend much on the rotor inertia (×0.5 or ×2 gives the same peak torque).
+- Rigid links, flat floor, no foot slipping, feet are points. With 4 feet on the ground the forces are
+  statically indeterminate; we use the minimum-norm solution.
+- Stance is analyzed quasi-statically (the body moves slowly); the swing leg is simulated with its dynamics.
+- Static stability only (no dynamic effects like ZMP). This is why the robot uses a slow crawl gait.
+- The gear backlash of hobby servos (1–2°) is not in the model. It would add a couple of mm at the foot.
+- The robot only walks straight (2 joints per leg, no sideways joint).
 
 ## References
 
-- J. J. Craig, *Introduction to Robotics: Mechanics and Control* (course textbook).
+- J. J. Craig, *Introduction to Robotics: Mechanics and Control*, chapters 2–9 (course textbook).
 - Introduction to Robotics course slides and Python scripts, Lessons 1–10.
 - TowerPro SG90 and MG90S servo datasheets.

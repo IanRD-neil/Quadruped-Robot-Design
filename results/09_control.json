@@ -1,0 +1,23 @@
+{
+  "v1: plain servo": {
+    "body_height_error_mm": 3.037711625301101,
+    "swing_error_mm": 20.333044428271986,
+    "swing_top_mm": 22.005137117940457,
+    "saturated": true
+  },
+  "v2 without compensation": {
+    "body_height_error_mm": 5.248781631622031,
+    "swing_error_mm": 6.107422852522876,
+    "swing_top_mm": 24.855476975833984,
+    "saturated": false
+  },
+  "v2 with compensation": {
+    "body_height_error_mm": 0.0,
+    "swing_error_mm": 0.04756114469441763,
+    "swing_top_mm": 24.994293297367047,
+    "saturated": false
+  },
+  "v2 with comp., payload +50 %": {
+    "body_height_error_mm": 0.3442946354281784
+  }
+}
