@@ -3,8 +3,10 @@
 **Course:** Introduction to Robotics, NTUST, Fall 2026 (final project)
 **Team:** Ian Ruiz Diaz, Gonzalo Silvano, Josias Mendez, Misael Cuevas
 
-> All four parts are done: the final design (v2) passes the 8 requirements. See the
+> All five parts are done: the final design (v2) passes the 8 requirements. See the
 > [verification matrix](#verification-matrix-10_verification_matrixpy-lesson-10) and the [final design](#final-design).
+> Where we cover **Chapter 4 (kinematics / frame allocation), Chapter 5 (velocity, acceleration and Jacobian)
+> and Chapter 6 (dynamics)**: see the [chapter map](#chapter-map-chapters-4-5-and-6).
 
 ## Project intro
 
@@ -43,6 +45,20 @@ We follow the method of Lesson 10:
 - [x] **Part 2:** Jacobian and forces, gait and static stability, foot trajectory
 - [x] **Part 3:** leg length design study, servo torque and speed check
 - [x] **Part 4:** servo control, verification matrix, final design
+- [x] **Part 5:** velocity and acceleration propagation, Jacobian in different frames, full dynamics (Newton–Euler and Lagrange)
+
+## Chapter map (Chapters 4, 5 and 6)
+
+The professor asked that the design uses Chapter 4, Chapter 5 and Chapter 6 of the course. This table shows
+where each one is in our project. We use the notation of the course slides (Lessons 4–7) and the methods of the
+textbook (J. J. Craig, *Introduction to Robotics*, 3rd ed.). In the textbook the frames are in Chapter 3 and the
+inverse kinematics in Chapter 4, so for "Chapter 4" we cover both.
+
+| Chapter | What the chapter asks | Textbook (Craig, 3rd ed.) | Where (scripts) | Main result in our robot |
+|---|---|---|---|---|
+| **4. Kinematics / frame allocation** (Lessons 4–5) | frames on the links, base / flange / tool frames, modified DH, forward kinematics checked with two representations, inverse kinematics, workspace | §3.4 frame convention, eq. (3.6), §3.8–3.9 standard frames; §4.4 planar arm IK, eqs. (4.14)–(4.16), (4.27); §4.8 | [`01`](#frames-and-center-of-mass-01_frames_and_compy-lessons-13-and-7), [`03`](#dh-table-and-forward-kinematics-03_leg_dh_fkpy-lesson-4), [`04`](#inverse-kinematics-04_leg_ikpy-lesson-5), [`02`](#leg-length-design-study-02_leg_length_studypy-lessons-1-5-6-and-10) | frames {W}, {B}, {0}, {1}, {2}, {F} of every leg, modified DH table, FK checked (error 1e-16 m), analytical IK with 2 branches, foot workspace covers 100 % of the region |
+| **5. Velocity, acceleration and Jacobian** (Lesson 6, and Lesson 7 for τ = Jᵀ F) | ṗ_E = J(q) q̇, Jacobian columns z_i × (p_E − p_i), SVD and manipulability, singularities, velocity propagation link to link, Jacobian in other frames, static forces and power Wᵀ V = τᵀ q̇, acceleration p̈ = J q̈ + J̇ q̇ | §5.6 eqs. (5.45), (5.47); Example 5.3; §5.7 (5.66)–(5.67); §5.8 Example 5.4 (5.73); §5.9 (5.80)–(5.83); §5.10 (5.96); §6.2 (6.32)–(6.34) | [`11`](#velocity-acceleration-and-jacobian-11_velocity_accelerationpy-chapter-5), [`05`](#jacobian-and-forces-05_jacobian_forcespy-lessons-67), [`07`](#foot-trajectory-07_foot_trajectorypy-lesson-8) | three ways give the same J (∂p_E/∂q, column formula, propagation); det J = l1 l2 sin q2 → requirement R2; J̇ q̇ is up to 4.1 m/s² in the swing (can not be dropped); the stance foot does not slip |
+| **6. Dynamics** (Lesson 7) | mass properties (inertia tensor, parallel axis), M(q) q̈ + C(q, q̇) q̇ + g(q) + F(q, q̇) = τ + Jᵀ W_ext, Euler–Lagrange and Newton–Euler, mass matrix as kinetic-energy metric, inverse dynamics, forward dynamics with energy check, Cartesian dynamics | §6.3 (6.26); §6.4 (6.29)–(6.30); §6.5 (6.46)–(6.53); §6.7–6.8 (6.59); §6.9 (6.69)–(6.76); §6.10 (6.99); §6.11 (6.110), (6.114); §6.12 (6.115) | [`12`](#dynamics-12_dynamicspy-chapter-6), [`08`](#servo-torque-and-speed-08_torque_checkpy-lessons-7-8-and-10) | Newton–Euler = Lagrange = closed form; swing torque split into its parts; the quasi-static stance model is right within 1.5 %; energy is conserved in the simulation; the effective foot mass blows up near the singularity |
 
 ## Part 1: model and kinematics
 
@@ -66,7 +82,40 @@ random poses (error below 1e-16 m), and all rotation matrices have RᵀR = I and
 
 ![robot](figures/03_robot_3d.png)
 
+### Frame allocation (Chapter 4)
+We put the frames on the leg with the link-frame attachment procedure of the textbook (Craig §3.4), the same
+modified DH convention as Lesson 4. The leg is like the planar arm of Craig Example 3.3, with two joints:
+
+1. **Joint axes:** the hip and the knee axes are both parallel to the body y axis (planar 2R).
+2. **Common perpendicular:** the axes are parallel, so the common perpendicular is along the thigh, from the hip
+   to the knee. The origin of {i} is on joint axis i (we choose d_i = 0).
+3. **Z_i** points along joint axis i.
+4. **X_i** points along the common perpendicular, so X1 goes along the thigh: a1 = l1, α1 = 0.
+5. **Y_i** completes a right-hand frame.
+6. **{0}** matches {1} when q1 = 0, so a0 = α0 = d1 = 0. We point x0 **down**, so q1 = 0 is the leg hanging
+   straight down and gravity is +x0. For the last frame we put the foot frame {F} = Tx(l2) from {2}, like the
+   tip frame {3} of Craig Example 5.3, so the extra parameters are zero.
+
+With these frames every link transform is the modified DH block of Lesson 4 and Craig (3.6):
+i−1_T_i = Rx(α_(i−1)) Tx(a_(i−1)) Rz(θ_i) Tz(d_i).
+
+Standard frames (Craig §3.8) and base / flange / tool frames (Lesson 4, W_T_E(q) = W_T_B · B_T_F(q) · F_T_E):
+
+| Craig name | Lesson 4 name | Our frame | Where |
+|---|---|---|---|
+| station {S} | world {W} | {W} | on the floor, fixed |
+| base {B} | base {B} | body frame {B}, plus the fixed hip mount B_T_0 of each leg | moves with the body |
+| wrist {W} (last link frame) | flange {F} | {2} at the knee, x2 along the shank | the robot model ends here |
+| tool {T} | tool {E} | foot {F} = Tx(l2) from {2} | if we change the foot pad, only this transform changes |
+| goal {G} | – | planned foot point of the gait | from the trajectory of script 07 |
+
+Full chain of one foot (the "where is the tool?" of Craig §3.9): W_T_F = W_T_B · B_T_0 · 0_T_1(q1) · 1_T_2(q2) · 2_T_F.
+Like Lesson 4 asks, we check the forward kinematics with two representations (direct geometry and the DH chain,
+script 03) and with the matrix checks RᵀR = I, det R = 1 and easy poses by hand.
+
 ### Inverse kinematics (`04_leg_ik.py`, Lesson 5)
+The leg IK is the algebraic solution of the planar arm in Craig §4.4: c2 from (4.14), s2 = ±√(1 − c2²) from
+(4.15) (the ± gives the two branches), θ2 = Atan2(s2, c2) (4.16) and θ1 = Atan2(y, x) − Atan2(k2, k1) (4.27).
 The leg IK has two branches (knee back / knee front). We always use **knee back** (q2 < 0); the other
 branch hits the knee limit. FK(IK(p)) gives back p for every point of the foot path of the walking cycle
 (6800 points, error 4e-17 m). A DLS solver also converges, but from a bad seed it goes to the other branch,
@@ -230,19 +279,118 @@ the lab 3D printer, rubber feet.
 |---|---|---|---|
 | 1 | Q, X, W = f(Q) | `02` | foot workspace of v1 and v2, configuration vs task space |
 | 2–3 | rotations, homogeneous transforms | `01` | frames {W}, {B}, {0} of each leg, body pitched 5° |
-| 4 | DH, forward kinematics | `03` | modified DH table of the leg, chain vs direct check |
+| 4 | DH, forward kinematics, base / flange / tool frames | `03` | modified DH table of the leg, chain vs direct check |
 | 5 | inverse kinematics, workspace | `04`, `02` | analytical IK (2 branches), reachability, DLS check |
-| 6 | Jacobian, singularity, manipulability | `05` | det J = −l1 l2 sin q2, velocity and force ellipses |
-| 7 | statics, COM, dynamics | `01`, `06`, `08` | τ = Jᵀ F, COM as weighted average, leg dynamics |
+| 6 | Jacobian, singularity, manipulability | `05`, `11` | det J = −l1 l2 sin q2, velocity and force ellipses, velocity and acceleration propagation |
+| 7 | statics, COM, dynamics | `01`, `06`, `08`, `12` | τ = Jᵀ F, COM as weighted average, Newton–Euler and Lagrange, simulation |
 | 8 | trajectories, time scaling | `07` | foot path in task space, quintic + lift profile |
 | 9 | control, saturation, computed torque | `09` | servo model, load compensation as angle offset |
 | 10 | integrated design, verification | `02`, `10` | design study, verification matrix v1 vs v2 |
+
+## Part 5: velocity, acceleration and dynamics (Chapters 5 and 6)
+
+Parts 1–4 already used the Jacobian and the leg dynamics, but some steps were only inside other scripts. In this
+part we do them with the methods of Lessons 6–7 and of the textbook, and we check them against the model of
+`quadruped.py`.
+
+### Velocity, acceleration and Jacobian (`11_velocity_acceleration.py`, Chapter 5)
+Lesson 6 gives the Jacobian as ṗ_E = J(q) q̇ with J = ∂p_E/∂q, and the column formula J_v,i = z_i × (p_E − p_i)
+(the foot velocity from unit velocity at joint i). The textbook also propagates the velocities and accelerations
+from the hip to the foot, link by link on the DH frames (outward), and the foot force back to the joints (inward):
+
+- ω_(i+1) = R ω_i + q̇_(i+1) Z,  v_(i+1) = R (v_i + ω_i × P_(i+1))  (Craig (5.45), (5.47))
+- ω̇_(i+1) = R ω̇_i + (R ω_i) × q̇_(i+1) Z + q̈_(i+1) Z,  v̇_(i+1) = R (ω̇_i × P + ω_i × (ω_i × P) + v̇_i)  (Craig (6.32), (6.34))
+- f_i = R f_(i+1),  n_i = R n_(i+1) + P_(i+1) × f_i,  τ_i = n_i · Z  (Craig (5.80)–(5.83))
+
+What we found:
+
+- **Three ways, same J:** ∂p_E/∂q (script 05), the column formula z_i × (p_E − p_i) and the velocity propagation
+  give the same Jacobian (500 random states, errors below 4e-16).
+- **J in another frame:** written in the foot frame, F_J = [[l1 s2, 0], [l1 c2 + l2, l2]], the same as 3J of the 2-link
+  arm in Craig Example 5.3, eq. (5.66). Rotated to the hip, 0_J = 0_R_F · F_J (like (5.67)) is the J of script 05.
+  det J = l1 l2 sin q2 in both frames (Craig Example 5.4, (5.73)), so the singularity does not depend on the frame.
+- **Acceleration:** p̈ = J q̈ + J̇ q̇ holds over the whole cycle (error 3e-15 m/s²). In the swing the J̇ q̇
+  part is up to **4.1 m/s²** (J q̈ is up to 9.2 m/s²), so q̈ = J⁻¹ p̈ without J̇ q̇ would be wrong.
+- **Moving base:** if we give the hip the velocity of the body, the stance foot has a world speed of 1e-16 m/s,
+  so **the stance feet do not slip**. The swing foot moves at up to 0.44 m/s.
+- **Static forces (Lesson 7, Craig (5.96)):** τ = Jᵀ F is the same as the inward force propagation (error 4e-17 N·m). In stance
+  the floor force needs up to 0.078 N·m at the hip and 0.067 N·m at the knee (LF leg).
+- **Power (Lesson 7):** the power of the foot force Wᵀ V is the same as the joint power τᵀ q̇ (error 5e-17 W,
+  peak 51 mW). This is the duality: J maps velocities forward, Jᵀ maps forces backward.
+
+![velocity](figures/11_velocity_acceleration.png)
+
+### Dynamics (`12_dynamics.py`, Chapter 6)
+We use the equation of Lesson 7, **M(q) q̈ + C(q, q̇) q̇ + g(q) + F(q, q̇) = τ + Jᵀ W_ext**
+(Craig (6.59) writes the same equation as τ = M(Θ) Θ̈ + V(Θ, Θ̇) + G(Θ), so C(q, q̇) q̇ = V and g(q) = G;
+with friction and contact it becomes (6.114)).
+
+**Mass properties.** The thigh (PLA + knee servo) has 23.6 g, its COM is 66.6 mm from the hip and
+Izz_C = 1.66e-5 kg·m². The shank (PLA + rubber foot) has 7.0 g, its COM is 35.7 mm from the knee and
+Izz_C = 1.9e-6 kg·m². In the link frame the tensor about the COM is diag(≈0, I, I), because a thin bar has almost
+no inertia about its own axis. With the parallel-axis shift I_O = I_C + m (|r|² I − r rᵀ) (Lesson 7, Craig (6.26)) the thigh has
+Izz_O = 1.21e-4 kg·m² about the hip, and R I Rᵀ writes the same tensor in frame {0} (Izz stays the same, Ixx and
+Ixy change). So an inertia always needs its reference point and its frame.
+
+**Three ways to get the torques, same answer:**
+1. **Euler–Lagrange (Lesson 7, Craig §6.9 (6.69)–(6.76)):** K = ½ q̇ᵀ M(q) q̇ with M(q) = Σ (m Jvᵀ Jv + Izz Jωᵀ Jω), C(q, q̇) from the
+   Christoffel symbols of M, and g(q) = ∂U/∂q with U = Σ m gᵀ p_C. We do it with numerical derivatives.
+2. **Iterative Newton–Euler (Craig §6.5, (6.46)–(6.53)):** outward pass for ω, ω̇ and v̇ of every link and its COM, then
+   F = m v̇_C and N = I ω̇ + ω × I ω, then the inward pass for the forces and torques. Gravity goes in with the
+   trick of Craig §6.5, 0_v̇_0 = −g (in {0} gravity is +x0, so 0_v̇_0 = (−9.81, 0, 0) m/s²).
+3. **Closed form** in `quadruped.py` (used by scripts 08 and 09). It is the 2-link result of Craig §6.7 (6.58),
+   but with the mass spread along the links (COM at lc and inertia I about the COM) instead of point masses at
+   the link ends:
+   - M11 = I1 + m1 lc1² + I2 + m2 (l1² + lc2² + 2 l1 lc2 c2),  M12 = I2 + m2 (lc2² + l1 lc2 c2),  M22 = I2 + m2 lc2²
+   - C(q, q̇) q̇ = m2 l1 lc2 s2 · [ −(2 q̇1 q̇2 + q̇2²),  q̇1² ]
+   - g(q) = g · [ m1 lc1 s1 + m2 (l1 s1 + lc2 s12),  m2 lc2 s12 ]
+
+For 300 random states, Newton–Euler vs closed form: error 3e-17 N·m. Lagrange vs closed form: 3e-8 N·m
+(it is a bit bigger only because of the numerical derivatives).
+
+**Mass matrix as a kinetic-energy metric.** M(q) is symmetric and positive definite and only depends on q2. For
+the leg alone κ(M) = λmax/λmin goes from 14 to 35 over the walking postures (it is very anisotropic, because the
+shank is so light). With the servo rotors (J_r on the diagonal) κ(M) is only 2.2–3.1, so the joints "feel"
+almost the same inertia in every direction.
+
+**Inverse dynamics in the swing** (peak values, LF leg):
+
+| Term | hip [mN·m] | knee [mN·m] |
+|---|---|---|
+| M(q) q̈ (inertia of the leg) | 17.4 | 2.0 |
+| C(q, q̇) q̇ (Coriolis + centrifugal) | 1.6 | 0.6 |
+| g(q) (gravity) | 14.4 | 2.5 |
+| J_r q̈ (servo rotor) | 10.6 | 18.6 |
+| **total (as in script 08)** | **20.7** | **18.0** |
+| F = b q̇ (viscous gearbox friction, Craig (6.110), estimate, b = 2e-4 N·m·s/rad) | 1.2 | 1.5 |
+
+The velocity terms C q̇ are small because our leg moves slowly. At the hip, gravity and the inertia of the leg are
+the big parts. At the knee the biggest part is the **servo's own rotor**: the gearbox (about 120:1) makes the tiny
+motor look like a big inertia. That number is estimated, so script 08 also checks it ×0.5 and ×2. Like in the
+Lesson 7 homework, gravity does not go away when the swing is slower (script 08 shows this too).
+
+**Stance with the full dynamics.** In scripts 08 and 09 the stance legs use the quasi-static model
+(τ = −Jᵀ F + g). Here we use the full equation with τ + Jᵀ W_ext (W_ext = floor force on the foot) and the hip
+accelerating with the body (Newton–Euler). The difference is at most 1.0 mN·m (**1.5 %** of the peak stance
+torque), so the quasi-static stance model is OK for our slow crawl.
+
+**Forward dynamics and simulation check.** q̈ = M(q)⁻¹ (τ − C q̇ − g − F) (Lesson 7, Craig (6.115)), integrated
+with RK4 (dt = 0.1 ms; Craig (6.117) shows the simpler Euler integration),
+for a leg that falls with the servos off (robot held in the air, so the leg is a double pendulum). Without
+friction the total energy K + U stays constant (relative drift 2e-15), so M, C and g fit together. With friction
+b q̇ the total energy goes down, as it should.
+
+**Cartesian dynamics (Craig §6.10, (6.99)).** The effective mass felt at the foot is M_x = J⁻ᵀ M J⁻¹. In the standing pose it
+is 23–74 g. With the knee at −20° it is already up to 1.1 kg, and at −3° about 48 kg: near the singularity the
+servos can not accelerate the foot in one direction. This is another reason for R2 (knee always bent ≥ 20°).
+
+![dynamics](figures/12_dynamics.png)
 
 ## How to run
 
 ```bash
 pip install numpy matplotlib
-python 00_run_all.py        # runs scripts 01 to 10, about 40 s
+python 00_run_all.py        # runs scripts 01 to 12, about 30 s
 ```
 
 Each script can also be run alone (for example in Spyder). Figures are saved in `figures/`, numbers in `results/`.
@@ -262,6 +410,8 @@ Each script can also be run alone (for example in Spyder). Figures are saved in 
 | `08_torque_check.py` | servo torque and speed check |
 | `09_servo_control.py` | servo model, load compensation |
 | `10_verification_matrix.py` | verification matrix v1 vs v2 |
+| `11_velocity_acceleration.py` | Jacobian three ways, velocity / acceleration propagation, Jacobian in other frames, static forces, power |
+| `12_dynamics.py` | mass properties, Lagrange and Newton–Euler, M q̈ + C q̇ + g + F, κ(M), simulation and energy check, Cartesian dynamics |
 
 ## Assumptions and limits
 
@@ -273,12 +423,23 @@ Each script can also be run alone (for example in Spyder). Figures are saved in 
 - Rigid links, flat floor, no foot slipping, feet are points. With 4 feet on the ground the forces are
   statically indeterminate; we use the minimum-norm solution.
 - Stance is analyzed quasi-statically (the body moves slowly); the swing leg is simulated with its dynamics.
+  Script 12 checks the stance with the full dynamics: the difference is only 1.5 %.
 - Static stability only (no dynamic effects like ZMP). This is why the robot uses a slow crawl gait.
 - The gear backlash of hobby servos (1–2°) is not in the model. It would add a couple of mm at the foot.
 - The robot only walks straight (2 joints per leg, no sideways joint).
 
 ## References
 
-- J. J. Craig, *Introduction to Robotics: Mechanics and Control*, chapters 2–9 (course textbook).
-- Introduction to Robotics course slides and Python scripts, Lessons 1–10.
+- J. J. Craig, *Introduction to Robotics: Mechanics and Control*, 3rd ed., Pearson Prentice Hall, 2005 (course textbook):
+  - ch. 3: §3.4 convention for affixing frames to links, eq. (3.6), Example 3.3; §3.8 frames with standard names;
+    §3.9 where is the tool? (scripts 01, 03);
+  - ch. 4: §4.4 algebraic solution of the planar arm, eqs. (4.14)–(4.16) and (4.27); §4.8 the standard frames (script 04);
+  - ch. 5: §5.6 velocity propagation (5.45), (5.47) and Example 5.3; §5.7 Jacobians (5.66), (5.67); §5.8 singularities,
+    Example 5.4; §5.9 static forces (5.80)–(5.83); §5.10 Jacobians in the force domain (5.96) (scripts 05, 11);
+  - ch. 6: §6.2 acceleration propagation (6.32)–(6.34); §6.3 mass distribution and parallel-axis theorem (6.26);
+    §6.4 Newton's and Euler's equations (6.29), (6.30); §6.5 iterative Newton–Euler (6.46)–(6.53); §6.7–6.8 closed
+    form and structure (6.58), (6.59); §6.9 Lagrangian formulation (6.69)–(6.76); §6.10 Cartesian dynamics (6.99);
+    §6.11 friction (6.110), (6.114); §6.12 dynamic simulation (6.115)–(6.117) (scripts 08, 12);
+  - ch. 7–9: trajectory generation, mechanism design, linear control (scripts 07, 09, 10).
+- Introduction to Robotics course slides, homeworks and Python scripts, Lessons 1–10 (Chapters 4–6: Lessons 4, 6 and 7).
 - TowerPro SG90 and MG90S servo datasheets.

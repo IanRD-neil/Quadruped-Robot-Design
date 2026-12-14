@@ -1,0 +1,23 @@
+{
+  "err_velocity": 3.3306690738754696e-16,
+  "err_column_formula": 2.7755575615628914e-17,
+  "err_power": 4.85722573273506e-17,
+  "FJ_standing": [
+    [
+      -0.08494822029662315,
+      0.0
+    ],
+    [
+      0.0529664572197126,
+      0.05
+    ]
+  ],
+  "err_FJ_book": 0.0,
+  "err_pdot_cycle": 1.6653345369377348e-16,
+  "err_pddot_cycle": 2.6645352591003757e-15,
+  "max_Jqdd_swing": 9.21875,
+  "max_Jdqd_swing": 4.099120334460603,
+  "max_foot_speed_stance": 7.796612332912426e-17,
+  "max_foot_speed_swing": 0.4434454444109305,
+  "err_static_tau": 3.469446951953614e-17
+}
