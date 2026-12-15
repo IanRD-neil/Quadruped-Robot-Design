@@ -1,4 +1,4 @@
-# Quadruped Walking Robot: Design Project
+# Introduction to Robotics: Design Project - Quadruped Walking Robot
 
 **Course:** Introduction to Robotics, NTUST, Fall 2026 (final project)
 **Team:** Ian Ruiz Diaz, Gonzalo Silvano, Josias Mendez, Misael Cuevas
