@@ -419,6 +419,12 @@ The folder [`matlab_extra/`](matlab_extra/) has `quadruped_leg.m`, the same leg 
 (FK, IK, Jacobian and dynamics, Chapters 3–6). It is only an extra check: it gives the same numbers as the Python
 scripts (for example the swing peak torques 20.7 / 18.0 mN·m).
 
+### Extra: interactive leg in GeoGebra
+
+The folder [`geogebra_extra/`](geogebra_extra/) has `quadruped_leg.ggb`, one leg that you can move with the mouse:
+drag the foot (IK, Chapter 4) or use the sliders (FK, Chapter 3), and see det J, the velocity ellipse and the
+singularity warning live (Chapter 5). It is only a visual extra.
+
 ## Assumptions and limits
 
 - Servo data are typical datasheet values (SG90: 1.8 kgf·cm, 0.10 s/60° at 4.8 V; MG90S: 2.2 kgf·cm, 0.08 s/60° at 6 V).
