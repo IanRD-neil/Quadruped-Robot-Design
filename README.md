@@ -413,6 +413,12 @@ Each script can also be run alone (for example in Spyder). Figures are saved in 
 | `11_velocity_acceleration.py` | Jacobian three ways, velocity / acceleration propagation, Jacobian in other frames, static forces, power |
 | `12_dynamics.py` | mass properties, Lagrange and Newton–Euler, M q̈ + C q̇ + g + F, κ(M), simulation and energy check, Cartesian dynamics |
 
+### Extra: MATLAB version of one leg
+
+The folder [`matlab_extra/`](matlab_extra/) has `quadruped_leg.m`, the same leg model written again in plain MATLAB
+(FK, IK, Jacobian and dynamics, Chapters 3–6). It is only an extra check: it gives the same numbers as the Python
+scripts (for example the swing peak torques 20.7 / 18.0 mN·m).
+
 ## Assumptions and limits
 
 - Servo data are typical datasheet values (SG90: 1.8 kgf·cm, 0.10 s/60° at 4.8 V; MG90S: 2.2 kgf·cm, 0.08 s/60° at 6 V).
