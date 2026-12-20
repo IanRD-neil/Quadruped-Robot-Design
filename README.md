@@ -3,10 +3,10 @@
 **Course:** Introduction to Robotics, NTUST, Fall 2026 (final project)
 **Team:** Ian Ruiz Diaz, Gonzalo Silvano, Josias Mendez, Misael Cuevas
 
-> All five parts are done: the final design (v2) passes the 8 requirements. See the
+> All six parts are done: the final design (v2) passes the 8 requirements. See the
 > [verification matrix](#verification-matrix-10_verification_matrixpy-lesson-10) and the [final design](#final-design).
 > Where we cover **Chapter 4 (kinematics / frame allocation), Chapter 5 (velocity, acceleration and Jacobian)
-> and Chapter 6 (dynamics)**: see the [chapter map](#chapter-map-chapters-4-5-and-6).
+> and Chapter 6 (dynamics)**: see the [chapter map](#chapter-map-by-textbook-chapter).
 
 ## Project intro
 
@@ -46,13 +46,32 @@ We follow the method of Lesson 10:
 - [x] **Part 3:** leg length design study, servo torque and speed check
 - [x] **Part 4:** servo control, verification matrix, final design
 - [x] **Part 5:** velocity and acceleration propagation, Jacobian in different frames, full dynamics (Newton–Euler and Lagrange)
+- [x] **Part 6:** walking animation (GIF and HD video), servo backlash check, chapter map by textbook chapter, small fixes
 
-## Chapter map (Chapters 4, 5 and 6)
+## Chapter map (by textbook chapter)
 
-The professor asked that the design uses Chapter 4, Chapter 5 and Chapter 6 of the course. This table shows
-where each one is in our project. We use the notation of the course slides (Lessons 4–7) and the methods of the
-textbook (J. J. Craig, *Introduction to Robotics*, 3rd ed.). In the textbook the frames are in Chapter 3 and the
-inverse kinematics in Chapter 4, so for "Chapter 4" we cover both.
+The professor asked that the design uses the chapters on **kinematics / frame allocation**, on **velocity,
+acceleration and the Jacobian**, and on **dynamics**. In the textbook (J. J. Craig, *Introduction to Robotics*,
+3rd ed.) these are **Chapters 3 to 6**: frames in Chapter 3, inverse kinematics in Chapter 4, Jacobian in
+Chapter 5 and dynamics in Chapter 6. We also used Chapters 2 and 7–10. The course slides call some of these
+topics by lesson number (Lessons 4–7), so we write both.
+
+| Craig chapter | Topic | Course lesson | Scripts | What it gives our robot |
+|---|---|---|---|---|
+| 2 | Spatial descriptions and transformations | Lessons 1–3 | `01` | the feet in the world: W_T_B · B_T_0 · 0_T_foot, body pitch check |
+| **3** | **Manipulator kinematics: frames, modified DH, FK** | Lesson 4 | `01`, `03` | frames {W}, {B}, {0}, {1}, {2}, {F}; DH table; FK checked two ways (1e-16 m) |
+| **4** | **Inverse kinematics, workspace** | Lesson 5 | `04`, `02` | closed-form IK with 2 branches (knee back), workspace covers 100 % of the region |
+| **5** | **Jacobians: velocities and static forces** | Lesson 6 (and 7 for τ = Jᵀ F) | `05`, `11` | det J = l1 l2 sin q2 → R2; J three ways; J̇ q̇ up to 4.1 m/s²; backlash δp = J δq |
+| **6** | **Manipulator dynamics** | Lesson 7 | `12`, `08` | Newton–Euler = Lagrange = closed form; servo torques; stance model within 1.5 % |
+| 7 | Trajectory generation | Lesson 8 | `07`, `06` | quintic foot path in the swing, body shift of the crawl |
+| 8 | Manipulator-mechanism design | Lessons 1, 10 | `02`, `10` | number of joints, leg length design study (85 / 50 mm) |
+| 9–10 | Linear and nonlinear control | Lesson 9 | `09` | servo model and load compensation (computed-torque idea) |
+| – | Design method: task → requirements → verification | Lesson 10 | `10`, `13` | verification matrix v1 2/8 → v2 8/8, walking animation |
+
+### Detail of the three chapters the professor asked for
+
+The course slides call the first group "Chapter 4", so in the table below "4" means frames (Craig ch. 3) and inverse
+kinematics (Craig ch. 4) together.
 
 | Chapter | What the chapter asks | Textbook (Craig, 3rd ed.) | Where (scripts) | Main result in our robot |
 |---|---|---|---|---|
@@ -127,9 +146,15 @@ so the robot uses the analytical IK.
 
 ### Jacobian and forces (`05_jacobian_forces.py`, Lessons 6–7)
 det J = −l1 l2 sin q2 (in the GA view of Lesson 6 this is the area J(e1) ∧ J(e2)), so the leg is singular
-when it is straight. A straight leg needs less knee torque to hold the body (τ = Jᵀ F: 0.011 instead of
+when it is straight. *Note on the sign:* here J is written in the body directions (x forward, z up). In the hip frame
+{0} (x0 down, script 11) the same leg gives det J = +l1 l2 sin q2. Only the sign changes with the frame; |det J| and
+the singularity at q2 = 0 are the same. A straight leg needs less knee torque to hold the body (τ = Jᵀ F: 0.011 instead of
 0.040 N·m), but it almost cannot move the foot up and down (σ_min drops from 0.041 to 0.010). Force and
 velocity are dual. That is why we ask for |q2| ≥ 20° (R2).
+
+**Servo backlash.** Hobby servos have 1–2° of play in the gears. With δp = J δq (Lesson 6) over the walking cycle,
+1° on both joints moves the foot up to **2.5 mm** and 2° up to **5.0 mm**. This is smaller than the stability margin
+(11.4 mm) and the obstacle clearance (25 mm lift for a 15 mm cable), so it does not break R6 or R8.
 
 ![jacobian](figures/05_jacobian_ellipses.png)
 
@@ -364,6 +389,10 @@ almost the same inertia in every direction.
 | **total (as in script 08)** | **20.7** | **18.0** |
 | F = b q̇ (viscous gearbox friction, Craig (6.110), estimate, b = 2e-4 N·m·s/rad) | 1.2 | 1.5 |
 
+*Note:* every row is the **peak** of that term over the swing, and the peaks happen at different times
+(for example gravity is biggest when the leg is far forward, the inertia when it accelerates). So the rows do not
+add up to the total; the total is the peak of the sum.
+
 The velocity terms C q̇ are small because our leg moves slowly. At the hip, gravity and the inertia of the leg are
 the big parts. At the knee the biggest part is the **servo's own rotor**: the gearbox (about 120:1) makes the tiny
 motor look like a big inertia. That number is estimated, so script 08 also checks it ×0.5 and ×2. Like in the
@@ -386,11 +415,25 @@ servos can not accelerate the foot in one direction. This is another reason for 
 
 ![dynamics](figures/12_dynamics.png)
 
+## Part 6: walking animation (`13_walking_animation.py`)
+
+This script puts the models together: the gait of script 06, the IK of every leg (script 04), the FK to draw the
+legs (script 03) and the COM and the stability margin (scripts 01 and 06). Two cycles in slow motion (×4):
+
+- side view: orange leg = in the air, blue legs = on the floor;
+- top view: the red star (COM) always stays inside the green support polygon;
+- right: the stability margin never goes below the 5 mm line of R6 (minimum 11.4 mm).
+
+![walking](figures/13_walking.gif)
+
+`python 13_walking_animation.py --hq` also makes `figures/13_walking.mp4` (1920×1080, 13.6 s, needs ffmpeg).
+
 ## How to run
 
 ```bash
 pip install numpy matplotlib
-python 00_run_all.py        # runs scripts 01 to 12, about 30 s
+python 00_run_all.py        # runs scripts 01 to 13, about 1 min
+python 13_walking_animation.py --hq   # optional: HD video (needs ffmpeg, about 2 min)
 ```
 
 Each script can also be run alone (for example in Spyder). Figures are saved in `figures/`, numbers in `results/`.
@@ -404,7 +447,7 @@ Each script can also be run alone (for example in Spyder). Figures are saved in 
 | `02_leg_length_study.py` | design study for l1, l2 |
 | `03_leg_dh_fk.py` | DH table, forward kinematics checks |
 | `04_leg_ik.py` | IK branches, reachability, DLS |
-| `05_jacobian_forces.py` | Jacobian, singularity, velocity/force ellipses |
+| `05_jacobian_forces.py` | Jacobian, singularity, velocity/force ellipses, servo backlash |
 | `06_gait_stability.py` | crawl gait, stability margin, foot forces |
 | `07_foot_trajectory.py` | foot path, joint trajectories, time scaling |
 | `08_torque_check.py` | servo torque and speed check |
@@ -412,6 +455,7 @@ Each script can also be run alone (for example in Spyder). Figures are saved in 
 | `10_verification_matrix.py` | verification matrix v1 vs v2 |
 | `11_velocity_acceleration.py` | Jacobian three ways, velocity / acceleration propagation, Jacobian in other frames, static forces, power |
 | `12_dynamics.py` | mass properties, Lagrange and Newton–Euler, M q̈ + C q̇ + g + F, κ(M), simulation and energy check, Cartesian dynamics |
+| `13_walking_animation.py` | animation of v2 walking: legs, support polygon, COM and margin (GIF, and MP4 with `--hq`) |
 
 ### Extra: MATLAB version of one leg
 
@@ -437,7 +481,8 @@ singularity warning live (Chapter 5). It is only a visual extra.
 - Stance is analyzed quasi-statically (the body moves slowly); the swing leg is simulated with its dynamics.
   Script 12 checks the stance with the full dynamics: the difference is only 1.5 %.
 - Static stability only (no dynamic effects like ZMP). This is why the robot uses a slow crawl gait.
-- The gear backlash of hobby servos (1–2°) is not in the model. It would add a couple of mm at the foot.
+- The gear backlash of hobby servos (1–2°) is not in the dynamic model. Script 05 checks it with δp = J δq:
+  up to 2.5–5.0 mm at the foot, smaller than the stability margin and the step height.
 - The robot only walks straight (2 joints per leg, no sideways joint).
 
 ## References
@@ -452,6 +497,7 @@ singularity warning live (Chapter 5). It is only a visual extra.
     §6.4 Newton's and Euler's equations (6.29), (6.30); §6.5 iterative Newton–Euler (6.46)–(6.53); §6.7–6.8 closed
     form and structure (6.58), (6.59); §6.9 Lagrangian formulation (6.69)–(6.76); §6.10 Cartesian dynamics (6.99);
     §6.11 friction (6.110), (6.114); §6.12 dynamic simulation (6.115)–(6.117) (scripts 08, 12);
-  - ch. 7–9: trajectory generation, mechanism design, linear control (scripts 07, 09, 10).
+  - ch. 2: spatial descriptions and transformations (script 01);
+  - ch. 7–10: trajectory generation, mechanism design, linear and nonlinear control (scripts 02, 07, 09, 10).
 - Introduction to Robotics course slides, homeworks and Python scripts, Lessons 1–10 (Chapters 4–6: Lessons 4, 6 and 7).
 - TowerPro SG90 and MG90S servo datasheets.

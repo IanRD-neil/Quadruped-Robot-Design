@@ -199,7 +199,7 @@ ax.set_xlabel("t [s] (LF swing)"); ax.set_ylabel("foot acceleration [m/s^2]")
 ax.set_title("Foot acceleration: pddot = J qddot + Jdot qdot"); ax.grid(True, alpha=0.3); ax.legend(fontsize=8)
 
 ax = axes[1, 0]
-ax.plot(t, np.linalg.norm(v_world, axis=1) * 1000, lw=2, color="tab:purple")
+ax.plot(t, np.linalg.norm(v_world, axis=1) * 1000, lw=2, color="tab:purple", label="LF foot speed (world)")
 ax.fill_between(t, 0, 1.05 * np.max(np.linalg.norm(v_world, axis=1)) * 1000, where=sw,
                 color="tab:orange", alpha=0.12, step="mid", label="LF in the air")
 ax.plot(t, gait["body_v"] * 1000, "--", color="gray", label="body speed")

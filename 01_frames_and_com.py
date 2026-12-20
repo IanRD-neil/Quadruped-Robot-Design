@@ -73,6 +73,12 @@ fig, axes = plt.subplots(1, 2, figsize=(13, 5.5))
 ax = axes[0]
 ax.add_patch(Rectangle((-d["HX"] - 0.01, -d["FY"] + 0.02), 2 * d["HX"] + 0.02, 2 * d["FY"] - 0.04,
                        fc="#cfe2f3", ec="tab:blue", label="body"))
+# hip brackets: the hip servos sit on short arms outside the body, so the feet are wider than the body
+y_edge = d["FY"] - 0.02
+for k, leg in enumerate(qp.LEGS):
+    hx, hy = H[leg]
+    ax.plot([hx, hx], [np.sign(hy) * y_edge, hy], color="dimgray", lw=5, solid_capstyle="butt",
+            label="hip bracket + hip servo" if k == 0 else None)
 order = ["LF", "RF", "RH", "LH"]
 ax.add_patch(Polygon(np.array([feet[l][:2] for l in order]), closed=True, fc="none", ec="tab:green",
                      lw=2, ls="--", label="support polygon (4 feet)"))

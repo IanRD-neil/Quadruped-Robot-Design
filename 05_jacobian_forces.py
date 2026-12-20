@@ -1,7 +1,7 @@
 """
 05_jacobian_forces.py  (Lessons 6-7)
 Jacobian of the leg, singularity, manipulability over the foot region, and the
-velocity / force duality: v = J qdot  and  tau = J^T F.
+velocity / force duality: v = J qdot  and  tau = J^T F, and the foot error from servo backlash (dp = J dq).
 Question: why do we keep the knee bent >= 20 deg (R2) if a straight leg needs less torque?
 """
 import os, json
@@ -59,6 +59,25 @@ print("-> the straight leg needs less knee torque (the bones carry the load), bu
 print("   the foot can hardly move up/down and small errors in q give big changes in the force.")
 print("   This is why we keep |q2| >= 20 deg everywhere (R2).")
 
+# ---- 4. servo backlash: how far does the foot move for a small joint error? dp = J dq ----
+# hobby servos have some play in the gears. A small joint error dq moves the foot by dp = J dq
+# (first-order, Lesson 6). Worst case: both joints off by the same amount, with the worst signs.
+gL = qp.gait("v2")
+q1c, q2c, _ = qp.ik_leg(gL["LF"]["x"], gL["LF"]["z"], l1, l2)
+backlash = {}
+print("\nservo backlash -> foot error over the walking cycle (dp = J dq, worst signs):")
+for deg in [1.0, 2.0]:
+    e = np.deg2rad(deg)
+    worst = 0.0
+    for k in range(0, len(q1c), 5):
+        Jk = qp.jacobian(np.array([q1c[k], q2c[k]]), l1, l2)
+        for sg in [(1, 1), (1, -1)]:
+            worst = max(worst, np.linalg.norm(Jk @ (e * np.array(sg))))
+    backlash[f"{deg:.0f}deg"] = worst
+    print(f"  {deg:.0f} deg on both joints -> up to {worst*1000:.1f} mm at the foot")
+print("-> the stability margin (11.4 mm) and the obstacle clearance (25 mm lift for a 15 mm cable)")
+print("   are bigger than this error, so the backlash of the servos does not break R6 or R8.")
+
 # ---------------- figure ----------------
 fig, axes = plt.subplots(1, 3, figsize=(16, 5))
 ax = axes[0]
@@ -88,5 +107,5 @@ for ax in axes[1:]:
 plt.tight_layout()
 plt.savefig("figures/05_jacobian_ellipses.png", dpi=200)
 
-json.dump({"w_min_ratio": float(W.min() / w_max), "poses": rows}, open("results/05_jacobian.json", "w"), indent=2)
+json.dump({"w_min_ratio": float(W.min() / w_max), "poses": rows, "backlash_foot_error_m": backlash}, open("results/05_jacobian.json", "w"), indent=2)
 plt.show()
