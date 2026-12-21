@@ -428,6 +428,12 @@ legs (script 03) and the COM and the stability margin (scripts 01 and 06). Two c
 
 `python 13_walking_animation.py --hq` also makes `figures/13_walking.mp4` (1920×1080, 13.6 s, needs ffmpeg).
 
+**Video of our presentation (3D view).** The same v2 gait in 3D: legs, body with the sensor, support polygon and
+COM, with the top view and the stability margin on the right. Click the image to open the video
+(`figures/walking_simulation_3d.mp4`, 1920×1080, 13.6 s, slow motion ×4).
+
+[![3D walking simulation](figures/walking_simulation_3d_still.png)](figures/walking_simulation_3d.mp4)
+
 ## How to run
 
 ```bash
